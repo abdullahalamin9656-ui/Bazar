@@ -1,6 +1,6 @@
 
 import { useState, useEffect } from 'react'
-import Admin from './Admin.jsx'
+import Admin from './admin.jsx'
 import { getProducts } from './data'
 import {
   ShoppingCart, Search, Menu, X, Plus, Minus,
