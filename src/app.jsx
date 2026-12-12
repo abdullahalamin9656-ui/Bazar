@@ -1,4 +1,4 @@
-
+import Admin from './Admin.jsx'
 import { useState } from 'react'
 import {
   ShoppingCart, Search, Menu, X, Plus, Minus,
@@ -23,6 +23,9 @@ const products = [
 ]
 
 export default function App() {
+    if (window.location.pathname === '/admin') {
+    return <Admin />
+  }
   const [category, setCategory] = useState('সব পণ্য')
   const [search, setSearch] = useState('')
   const [cart, setCart] = useState([])
