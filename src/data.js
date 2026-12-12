@@ -13,10 +13,11 @@ import {
 
 import { db } from './firebase'
 
-// সব Product দেখানো
+// সব Product দেখা
 export async function getProducts() {
   try {
     const snapshot = await getDocs(collection(db, 'products'))
+
     return snapshot.docs.map(item => ({
       id: item.id,
       ...item.data()
@@ -27,10 +28,14 @@ export async function getProducts() {
   }
 }
 
-// নতুন Product যোগ
+// Product যোগ
 export async function addProduct(productData) {
   try {
-    const result = await addDoc(collection(db, 'products'), productData)
+    const result = await addDoc(
+      collection(db, 'products'),
+      productData
+    )
+
     return { success: true, id: result.id }
   } catch (error) {
     console.error(error)
@@ -60,7 +65,7 @@ export async function removeProduct(id) {
   }
 }
 
-// Order তৈরি
+// নতুন Order তৈরি
 export async function createOrder(orderData) {
   try {
     const result = await addDoc(collection(db, 'orders'), {
@@ -68,10 +73,18 @@ export async function createOrder(orderData) {
       status: 'pending',
       createdAt: serverTimestamp()
     })
-    return { success: true, orderId: result.id }
+
+    return {
+      success: true,
+      orderId: result.id
+    }
   } catch (error) {
-    console.error(error)
-    return { success: false, error: error.message }
+    console.error('Order creation error:', error)
+
+    return {
+      success: false,
+      error: error.message
+    }
   }
 }
 
@@ -82,13 +95,34 @@ export async function getOrders() {
       collection(db, 'orders'),
       orderBy('createdAt', 'desc')
     )
+
     const snapshot = await getDocs(ordersQuery)
+
     return snapshot.docs.map(item => ({
       id: item.id,
       ...item.data()
     }))
   } catch (error) {
-    console.error(error)
+    console.error('Order loading error:', error)
     return []
+  }
+}
+
+// Order Status পরিবর্তন
+export async function updateOrderStatus(id, status) {
+  try {
+    await updateDoc(doc(db, 'orders', id), {
+      status: status,
+      updatedAt: serverTimestamp()
+    })
+
+    return { success: true }
+  } catch (error) {
+    console.error('Order status update error:', error)
+
+    return {
+      success: false,
+      error: error.message
+    }
   }
 }
