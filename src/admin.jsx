@@ -15,6 +15,9 @@ import {
   getOrders
 } from './data'
 
+const CLOUD_NAME = 'fdskxp7c'
+const UPLOAD_PRESET = 'Bazarwebsit'
+
 export default function Admin() {
   const [user, setUser] = useState(null)
   const [email, setEmail] = useState('')
@@ -22,9 +25,11 @@ export default function Admin() {
   const [products, setProducts] = useState([])
   const [orders, setOrders] = useState([])
   const [loading, setLoading] = useState(true)
+  const [uploading, setUploading] = useState(false)
   const [message, setMessage] = useState('')
   const [editingId, setEditingId] = useState(null)
   const [activeTab, setActiveTab] = useState('products')
+  const [selectedFile, setSelectedFile] = useState(null)
 
   const emptyForm = {
     name: '',
@@ -85,6 +90,47 @@ export default function Admin() {
     })
   }
 
+  function handleImageSelect(e) {
+    const file = e.target.files?.[0]
+
+    if (!file) return
+
+    if (!file.type.startsWith('image/')) {
+      setMessage('শুধু Image ফাইল নির্বাচন করো।')
+      return
+    }
+
+    if (file.size > 5 * 1024 * 1024) {
+      setMessage('ছবির সাইজ ৫ MB-এর কম হতে হবে।')
+      return
+    }
+
+    setSelectedFile(file)
+    setMessage('')
+  }
+
+  async function uploadImage(file) {
+    const uploadData = new FormData()
+    uploadData.append('file', file)
+    uploadData.append('upload_preset', UPLOAD_PRESET)
+
+    const response = await fetch(
+      `https://api.cloudinary.com/v1_1/${CLOUD_NAME}/image/upload`,
+      {
+        method: 'POST',
+        body: uploadData
+      }
+    )
+
+    const result = await response.json()
+
+    if (!response.ok) {
+      throw new Error(result.error?.message || 'Image upload failed')
+    }
+
+    return result.secure_url
+  }
+
   async function handleProductSubmit(e) {
     e.preventDefault()
     setMessage('')
@@ -94,31 +140,58 @@ export default function Admin() {
       return
     }
 
-    const productData = {
-      name: form.name.trim(),
-      price: Number(form.price),
-      old: Number(form.old) || 0,
-      category: form.category.trim(),
-      image: form.image.trim(),
-      tag: form.tag.trim()
-    }
+    setUploading(true)
 
-    const result = editingId
-      ? await editProduct(editingId, productData)
-      : await addProduct(productData)
+    try {
+      let imageUrl = form.image.trim()
 
-    if (result.success) {
-      setMessage(editingId ? 'Product Update হয়েছে!' : 'নতুন Product যোগ হয়েছে!')
+      if (selectedFile) {
+        setMessage('ছবি আপলোড হচ্ছে...')
+        imageUrl = await uploadImage(selectedFile)
+      }
+
+      const productData = {
+        name: form.name.trim(),
+        price: Number(form.price),
+        old: Number(form.old) || 0,
+        category: form.category.trim(),
+        image: imageUrl,
+        tag: form.tag.trim()
+      }
+
+      const result = editingId
+        ? await editProduct(editingId, productData)
+        : await addProduct(productData)
+
+      if (!result.success) {
+        throw new Error(result.error || 'Product save failed')
+      }
+
+      setMessage(
+        editingId
+          ? 'Product Update হয়েছে!'
+          : 'নতুন Product যোগ হয়েছে!'
+      )
+
       setForm(emptyForm)
+      setSelectedFile(null)
       setEditingId(null)
+
+      const fileInput = document.getElementById('product-image')
+      if (fileInput) fileInput.value = ''
+
       await loadData()
-    } else {
-      setMessage('সমস্যা হয়েছে: ' + result.error)
+
+    } catch (error) {
+      setMessage('সমস্যা হয়েছে: ' + error.message)
+    } finally {
+      setUploading(false)
     }
   }
 
   function startEdit(product) {
     setEditingId(product.id)
+
     setForm({
       name: product.name || '',
       price: product.price || '',
@@ -127,6 +200,8 @@ export default function Admin() {
       image: product.image || '',
       tag: product.tag || ''
     })
+
+    setSelectedFile(null)
     setActiveTab('products')
     window.scrollTo({ top: 0, behavior: 'smooth' })
   }
@@ -142,6 +217,15 @@ export default function Admin() {
     } else {
       setMessage('Delete করা যায়নি: ' + result.error)
     }
+  }
+
+  function cancelEdit() {
+    setEditingId(null)
+    setForm(emptyForm)
+    setSelectedFile(null)
+
+    const fileInput = document.getElementById('product-image')
+    if (fileInput) fileInput.value = ''
   }
 
   if (loading) {
@@ -259,13 +343,39 @@ export default function Admin() {
                 required
               />
 
+              <label style={styles.imageLabel}>
+                Product Image নির্বাচন করো
+              </label>
+
               <input
+                id="product-image"
                 style={styles.input}
-                name="image"
-                placeholder="Product Image URL (Optional)"
-                value={form.image}
-                onChange={handleChange}
+                type="file"
+                accept="image/*"
+                onChange={handleImageSelect}
               />
+
+              {selectedFile && (
+                <p style={styles.smallText}>
+                  নির্বাচিত ছবি: {selectedFile.name}
+                </p>
+              )}
+
+              {form.image && !selectedFile && (
+                <img
+                  src={form.image}
+                  alt="Current product"
+                  style={styles.preview}
+                />
+              )}
+
+              {selectedFile && (
+                <img
+                  src={URL.createObjectURL(selectedFile)}
+                  alt="Selected product"
+                  style={styles.preview}
+                />
+              )}
 
               <input
                 style={styles.input}
@@ -275,18 +385,23 @@ export default function Admin() {
                 onChange={handleChange}
               />
 
-              <button style={styles.primaryButton} type="submit">
-                {editingId ? 'Update Product' : 'Add Product'}
+              <button
+                style={styles.primaryButton}
+                type="submit"
+                disabled={uploading}
+              >
+                {uploading
+                  ? 'Please wait...'
+                  : editingId
+                    ? 'Update Product'
+                    : 'Add Product'}
               </button>
 
               {editingId && (
                 <button
                   type="button"
                   style={styles.cancelButton}
-                  onClick={() => {
-                    setEditingId(null)
-                    setForm(emptyForm)
-                  }}
+                  onClick={cancelEdit}
                 >
                   Cancel Edit
                 </button>
@@ -296,10 +411,20 @@ export default function Admin() {
 
           <h2>All Products</h2>
 
-          {products.length === 0 && <p>এখনো কোনো Product যোগ করা হয়নি।</p>}
+          {products.length === 0 && (
+            <p>এখনো কোনো Product যোগ করা হয়নি।</p>
+          )}
 
           {products.map(product => (
             <div key={product.id} style={styles.productRow}>
+              {product.image && (
+                <img
+                  src={product.image}
+                  alt={product.name}
+                  style={styles.productThumbnail}
+                />
+              )}
+
               <div style={{ flex: 1 }}>
                 <strong>{product.name}</strong>
                 <p style={{ margin: '5px 0' }}>
@@ -329,7 +454,9 @@ export default function Admin() {
         <section>
           <h2>Customer Orders</h2>
 
-          {orders.length === 0 && <p>এখনো কোনো Order পাওয়া যায়নি।</p>}
+          {orders.length === 0 && (
+            <p>এখনো কোনো Order পাওয়া যায়নি।</p>
+          )}
 
           {orders.map(order => (
             <div key={order.id} style={styles.card}>
@@ -418,7 +545,26 @@ const styles = {
     margin: '7px 0',
     border: '1px solid #ddd',
     borderRadius: 7,
-    fontSize: 15
+    fontSize: 15,
+    background: '#fff'
+  },
+  imageLabel: {
+    display: 'block',
+    marginTop: 12,
+    fontWeight: 'bold'
+  },
+  preview: {
+    display: 'block',
+    width: 130,
+    height: 130,
+    objectFit: 'contain',
+    background: '#eee',
+    borderRadius: 8,
+    margin: '10px 0'
+  },
+  smallText: {
+    fontSize: 13,
+    color: '#555'
   },
   primaryButton: {
     width: '100%',
@@ -449,6 +595,12 @@ const styles = {
     borderRadius: 8,
     marginBottom: 10
   },
+  productThumbnail: {
+    width: 55,
+    height: 55,
+    objectFit: 'cover',
+    borderRadius: 7
+  },
   editButton: {
     padding: '9px 13px',
     background: '#e8a12a',
@@ -476,7 +628,8 @@ const styles = {
   message: {
     padding: 10,
     background: '#fff3cd',
-    borderRadius: 7
+    borderRadius: 7,
+    overflowWrap: 'anywhere'
   },
   error: {
     color: 'red',
