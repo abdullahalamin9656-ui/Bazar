@@ -282,3 +282,126 @@ footer h3 { font-size: 16px; }
   .footer-brand { grid-column: 1/-1; }
   .copyright { grid-column: 1/-1; }
 }
+
+
+
+
+
+/* BAZAR ADMIN PANEL */
+
+.admin-login {
+  min-height: 100vh;
+  display: grid;
+  place-items: center;
+  padding: 20px;
+  background: #f5f5f5;
+}
+
+.admin-login form {
+  background: white;
+  padding: 35px;
+  width: 100%;
+  max-width: 400px;
+  border-radius: 14px;
+  box-shadow: 0 5px 25px #00000010;
+  display: grid;
+  gap: 16px;
+}
+
+.admin-login h1,
+.admin-header h1 { color: #f47721; }
+
+.admin-login p { color: #777; font-size: 14px; }
+
+.admin-login input {
+  width: 100%;
+  padding: 13px;
+  border: 1px solid #ddd;
+  border-radius: 7px;
+  outline-color: #f47721;
+}
+
+.admin-login button,
+.admin-header button,
+.admin-title button {
+  background: #16834a;
+  color: white;
+  border: 0;
+  border-radius: 7px;
+  padding: 12px;
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  gap: 8px;
+}
+
+.admin-login a { text-align: center; color: #f47721; }
+.admin-error { color: red !important; }
+
+.admin-panel { min-height: 100vh; background: #f5f5f5; }
+
+.admin-header {
+  background: white;
+  padding: 18px 5%;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  box-shadow: 0 2px 10px #00000008;
+}
+
+.admin-header span { color: #222; }
+
+.admin-content {
+  max-width: 1100px;
+  margin: auto;
+  padding: 35px 20px;
+}
+
+.admin-title {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 15px;
+  margin-bottom: 25px;
+}
+
+.admin-title p { color: #888; font-size: 14px; }
+
+.admin-stat {
+  background: white;
+  padding: 22px;
+  border-radius: 12px;
+  display: flex;
+  align-items: center;
+  gap: 18px;
+  max-width: 250px;
+  color: #16834a;
+}
+
+.admin-stat small { color: #888; }
+
+.admin-empty {
+  background: white;
+  padding: 35px;
+  margin-top: 20px;
+  text-align: center;
+  border-radius: 10px;
+  color: #888;
+}
+
+.order-card {
+  background: white;
+  padding: 20px;
+  margin-top: 15px;
+  border-radius: 10px;
+  line-height: 2;
+}
+
+@media (max-width: 500px) {
+  .admin-title { align-items: flex-start; flex-direction: column; }
+  .admin-login form { padding: 25px; }
+}
+
+
+
+
