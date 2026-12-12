@@ -12,11 +12,21 @@ import {
   addProduct,
   editProduct,
   removeProduct,
-  getOrders
+  getOrders,
+  updateOrderStatus
 } from './data'
 
 const CLOUD_NAME = 'fdskxp7c'
 const UPLOAD_PRESET = 'Bazarwebsit'
+
+const emptyForm = {
+  name: '',
+  price: '',
+  old: '',
+  category: '',
+  image: '',
+  tag: ''
+}
 
 export default function Admin() {
   const [user, setUser] = useState(null)
@@ -30,16 +40,6 @@ export default function Admin() {
   const [editingId, setEditingId] = useState(null)
   const [activeTab, setActiveTab] = useState('products')
   const [selectedFile, setSelectedFile] = useState(null)
-
-  const emptyForm = {
-    name: '',
-    price: '',
-    old: '',
-    category: '',
-    image: '',
-    tag: ''
-  }
-
   const [form, setForm] = useState(emptyForm)
 
   useEffect(() => {
@@ -47,32 +47,28 @@ export default function Admin() {
       setUser(currentUser)
       setLoading(false)
 
-      if (currentUser) {
-        await loadData()
-      }
+      if (currentUser) await loadData()
     })
 
     return () => unsubscribe()
   }, [])
 
   async function loadData() {
-    const [productList, orderList] = await Promise.all([
+    const [p, o] = await Promise.all([
       getProducts(),
       getOrders()
     ])
-
-    setProducts(productList)
-    setOrders(orderList)
+    setProducts(p)
+    setOrders(o)
   }
 
   async function handleLogin(e) {
     e.preventDefault()
     setMessage('')
-
     try {
       await signInWithEmailAndPassword(auth, email, password)
       setPassword('')
-    } catch (error) {
+    } catch {
       setMessage('Login হয়নি। Email ও Password পরীক্ষা করো।')
     }
   }
@@ -84,19 +80,15 @@ export default function Admin() {
   }
 
   function handleChange(e) {
-    setForm({
-      ...form,
-      [e.target.name]: e.target.value
-    })
+    setForm({ ...form, [e.target.name]: e.target.value })
   }
 
   function handleImageSelect(e) {
     const file = e.target.files?.[0]
-
     if (!file) return
 
     if (!file.type.startsWith('image/')) {
-      setMessage('শুধু Image ফাইল নির্বাচন করো।')
+      setMessage('শুধু Image নির্বাচন করো।')
       return
     }
 
@@ -110,16 +102,13 @@ export default function Admin() {
   }
 
   async function uploadImage(file) {
-    const uploadData = new FormData()
-    uploadData.append('file', file)
-    uploadData.append('upload_preset', UPLOAD_PRESET)
+    const data = new FormData()
+    data.append('file', file)
+    data.append('upload_preset', UPLOAD_PRESET)
 
     const response = await fetch(
       `https://api.cloudinary.com/v1_1/${CLOUD_NAME}/image/upload`,
-      {
-        method: 'POST',
-        body: uploadData
-      }
+      { method: 'POST', body: data }
     )
 
     const result = await response.json()
@@ -164,34 +153,31 @@ export default function Admin() {
         : await addProduct(productData)
 
       if (!result.success) {
-        throw new Error(result.error || 'Product save failed')
+        throw new Error(result.error || 'Save failed')
       }
 
-      setMessage(
-        editingId
-          ? 'Product Update হয়েছে!'
-          : 'নতুন Product যোগ হয়েছে!'
-      )
-
-      setForm(emptyForm)
-      setSelectedFile(null)
-      setEditingId(null)
-
-      const fileInput = document.getElementById('product-image')
-      if (fileInput) fileInput.value = ''
-
+      setMessage(editingId ? 'Product Update হয়েছে!' : 'Product যোগ হয়েছে!')
+      resetForm()
       await loadData()
 
     } catch (error) {
-      setMessage('সমস্যা হয়েছে: ' + error.message)
+      setMessage('সমস্যা: ' + error.message)
     } finally {
       setUploading(false)
     }
   }
 
+  function resetForm() {
+    setForm(emptyForm)
+    setSelectedFile(null)
+    setEditingId(null)
+
+    const input = document.getElementById('product-image')
+    if (input) input.value = ''
+  }
+
   function startEdit(product) {
     setEditingId(product.id)
-
     setForm({
       name: product.name || '',
       price: product.price || '',
@@ -200,14 +186,13 @@ export default function Admin() {
       image: product.image || '',
       tag: product.tag || ''
     })
-
     setSelectedFile(null)
     setActiveTab('products')
     window.scrollTo({ top: 0, behavior: 'smooth' })
   }
 
   async function handleDelete(id) {
-    if (!window.confirm('এই Product Delete করতে চাও?')) return
+    if (!window.confirm('Product Delete করতে চাও?')) return
 
     const result = await removeProduct(id)
 
@@ -215,17 +200,21 @@ export default function Admin() {
       setMessage('Product Delete হয়েছে।')
       await loadData()
     } else {
-      setMessage('Delete করা যায়নি: ' + result.error)
+      setMessage('Delete হয়নি: ' + result.error)
     }
   }
 
-  function cancelEdit() {
-    setEditingId(null)
-    setForm(emptyForm)
-    setSelectedFile(null)
+  async function handleStatusChange(id, status) {
+    setMessage('Status Update হচ্ছে...')
 
-    const fileInput = document.getElementById('product-image')
-    if (fileInput) fileInput.value = ''
+    const result = await updateOrderStatus(id, status)
+
+    if (result.success) {
+      setMessage('Order Status Update হয়েছে!')
+      await loadData()
+    } else {
+      setMessage('Status Update হয়নি: ' + result.error)
+    }
   }
 
   if (loading) {
@@ -257,10 +246,7 @@ export default function Admin() {
             required
           />
 
-          <button style={styles.primaryButton} type="submit">
-            Login
-          </button>
-
+          <button style={styles.primaryButton}>Login</button>
           {message && <p style={styles.error}>{message}</p>}
         </form>
       </div>
@@ -271,10 +257,9 @@ export default function Admin() {
     <div style={styles.page}>
       <header style={styles.header}>
         <div>
-          <h1 style={{ margin: 0, color: '#f47b20' }}>BAZAR Admin</h1>
+          <h1 style={{ color: '#f47b20', margin: 0 }}>BAZAR Admin</h1>
           <small>{user.email}</small>
         </div>
-
         <button style={styles.logoutButton} onClick={handleLogout}>
           Logout
         </button>
@@ -329,7 +314,7 @@ export default function Admin() {
                 name="old"
                 type="number"
                 min="0"
-                placeholder="Old Price (Optional)"
+                placeholder="Old Price"
                 value={form.old}
                 onChange={handleChange}
               />
@@ -337,15 +322,13 @@ export default function Admin() {
               <input
                 style={styles.input}
                 name="category"
-                placeholder="Category (যেমন: মধু)"
+                placeholder="Category"
                 value={form.category}
                 onChange={handleChange}
                 required
               />
 
-              <label style={styles.imageLabel}>
-                Product Image নির্বাচন করো
-              </label>
+              <label style={styles.label}>Product Image</label>
 
               <input
                 id="product-image"
@@ -356,23 +339,17 @@ export default function Admin() {
               />
 
               {selectedFile && (
-                <p style={styles.smallText}>
-                  নির্বাচিত ছবি: {selectedFile.name}
-                </p>
+                <p>{selectedFile.name}</p>
               )}
 
               {form.image && !selectedFile && (
-                <img
-                  src={form.image}
-                  alt="Current product"
-                  style={styles.preview}
-                />
+                <img src={form.image} alt="Current" style={styles.preview}/>
               )}
 
               {selectedFile && (
                 <img
                   src={URL.createObjectURL(selectedFile)}
-                  alt="Selected product"
+                  alt="Preview"
                   style={styles.preview}
                 />
               )}
@@ -380,28 +357,25 @@ export default function Admin() {
               <input
                 style={styles.input}
                 name="tag"
-                placeholder="Tag (যেমন: জনপ্রিয়)"
+                placeholder="Tag"
                 value={form.tag}
                 onChange={handleChange}
               />
 
               <button
                 style={styles.primaryButton}
-                type="submit"
                 disabled={uploading}
               >
                 {uploading
                   ? 'Please wait...'
-                  : editingId
-                    ? 'Update Product'
-                    : 'Add Product'}
+                  : editingId ? 'Update Product' : 'Add Product'}
               </button>
 
               {editingId && (
                 <button
                   type="button"
                   style={styles.cancelButton}
-                  onClick={cancelEdit}
+                  onClick={resetForm}
                 >
                   Cancel Edit
                 </button>
@@ -411,52 +385,40 @@ export default function Admin() {
 
           <h2>All Products</h2>
 
-          {products.length === 0 && (
-            <p>এখনো কোনো Product যোগ করা হয়নি।</p>
-          )}
-
           {products.map(product => (
             <div key={product.id} style={styles.productRow}>
               {product.image && (
                 <img
                   src={product.image}
                   alt={product.name}
-                  style={styles.productThumbnail}
+                  style={styles.thumbnail}
                 />
               )}
 
               <div style={{ flex: 1 }}>
                 <strong>{product.name}</strong>
-                <p style={{ margin: '5px 0' }}>
-                  ৳{product.price} · {product.category}
-                </p>
+                <p>৳{product.price} · {product.category}</p>
               </div>
 
-              <button
-                style={styles.editButton}
-                onClick={() => startEdit(product)}
-              >
+              <button style={styles.editButton} onClick={() => startEdit(product)}>
                 Edit
               </button>
 
-              <button
-                style={styles.deleteButton}
-                onClick={() => handleDelete(product.id)}
-              >
+              <button style={styles.deleteButton} onClick={() => handleDelete(product.id)}>
                 Delete
               </button>
             </div>
           ))}
+
+          {products.length === 0 && <p>কোনো Product নেই।</p>}
         </>
       )}
 
       {activeTab === 'orders' && (
         <section>
-          <h2>Customer Orders</h2>
+          <h2>Customer Orders ({orders.length})</h2>
 
-          {orders.length === 0 && (
-            <p>এখনো কোনো Order পাওয়া যায়নি।</p>
-          )}
+          {orders.length === 0 && <p>এখনো কোনো Order নেই।</p>}
 
           {orders.map(order => (
             <div key={order.id} style={styles.card}>
@@ -464,8 +426,33 @@ export default function Admin() {
               <p>Phone: {order.phone || 'N/A'}</p>
               <p>Address: {order.address || 'N/A'}</p>
               <p>Total: ৳{order.total || 0}</p>
-              <p>Status: {order.status || 'pending'}</p>
               <p>Order ID: {order.id}</p>
+
+              {Array.isArray(order.items) && (
+                <div>
+                  <strong>Products:</strong>
+                  {order.items.map((item, index) => (
+                    <p key={index}>
+                      {item.name || item.title || 'Product'} × {item.quantity || 1}
+                    </p>
+                  ))}
+                </div>
+              )}
+
+              <label style={styles.label}>Order Status</label>
+
+              <select
+                style={styles.input}
+                value={order.status || 'pending'}
+                onChange={e => handleStatusChange(order.id, e.target.value)}
+              >
+                <option value="pending">Pending</option>
+                <option value="confirmed">Confirmed</option>
+                <option value="processing">Processing</option>
+                <option value="shipped">Shipped</option>
+                <option value="delivered">Delivered</option>
+                <option value="cancelled">Cancelled</option>
+              </select>
             </div>
           ))}
         </section>
@@ -478,14 +465,11 @@ const styles = {
   page: {
     minHeight: '100vh',
     background: '#f5f5f5',
-    padding: '16px',
+    padding: 16,
     color: '#222',
     fontFamily: 'Arial, sans-serif'
   },
-  center: {
-    padding: 40,
-    textAlign: 'center'
-  },
+  center: { padding: 40, textAlign: 'center' },
   loginPage: {
     minHeight: '100vh',
     display: 'flex',
@@ -511,25 +495,19 @@ const styles = {
     flexWrap: 'wrap',
     marginBottom: 20
   },
-  nav: {
-    display: 'flex',
-    gap: 10,
-    marginBottom: 20
-  },
+  nav: { display: 'flex', gap: 10, marginBottom: 20 },
   tab: {
     padding: '12px 18px',
     border: '1px solid #ddd',
     borderRadius: 8,
-    background: '#fff',
-    cursor: 'pointer'
+    background: '#fff'
   },
   activeTab: {
     padding: '12px 18px',
     border: 'none',
     borderRadius: 8,
     background: '#f47b20',
-    color: '#fff',
-    cursor: 'pointer'
+    color: '#fff'
   },
   card: {
     background: '#fff',
@@ -548,7 +526,7 @@ const styles = {
     fontSize: 15,
     background: '#fff'
   },
-  imageLabel: {
+  label: {
     display: 'block',
     marginTop: 12,
     fontWeight: 'bold'
@@ -562,10 +540,6 @@ const styles = {
     borderRadius: 8,
     margin: '10px 0'
   },
-  smallText: {
-    fontSize: 13,
-    color: '#555'
-  },
   primaryButton: {
     width: '100%',
     padding: 13,
@@ -574,16 +548,14 @@ const styles = {
     borderRadius: 7,
     background: '#f47b20',
     color: '#fff',
-    fontWeight: 'bold',
-    cursor: 'pointer'
+    fontWeight: 'bold'
   },
   logoutButton: {
     padding: '10px 16px',
     background: '#333',
     color: '#fff',
     border: 'none',
-    borderRadius: 7,
-    cursor: 'pointer'
+    borderRadius: 7
   },
   productRow: {
     display: 'flex',
@@ -595,7 +567,7 @@ const styles = {
     borderRadius: 8,
     marginBottom: 10
   },
-  productThumbnail: {
+  thumbnail: {
     width: 55,
     height: 55,
     objectFit: 'cover',
@@ -605,16 +577,14 @@ const styles = {
     padding: '9px 13px',
     background: '#e8a12a',
     border: 'none',
-    borderRadius: 6,
-    cursor: 'pointer'
+    borderRadius: 6
   },
   deleteButton: {
     padding: '9px 13px',
     background: '#dc3545',
     color: '#fff',
     border: 'none',
-    borderRadius: 6,
-    cursor: 'pointer'
+    borderRadius: 6
   },
   cancelButton: {
     width: '100%',
@@ -631,8 +601,5 @@ const styles = {
     borderRadius: 7,
     overflowWrap: 'anywhere'
   },
-  error: {
-    color: 'red',
-    textAlign: 'center'
-  }
+  error: { color: 'red', textAlign: 'center' }
 }
