@@ -25,9 +25,9 @@ const categories = [
 ]
 
 export default function App() {
-  if (window.location.pathname === '/admin') {
-    return <Admin />
-  }
+  if (window.location.hash === '#/admin') {
+  return <Admin />
+}
 
   const [products, setProducts] = useState(demoProducts)
   const [category, setCategory] = useState('সব পণ্য')
